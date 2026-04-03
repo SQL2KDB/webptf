@@ -1,0 +1,50 @@
+{
+  "test_cases": [
+    {
+      "name": "100% UPRO",
+      "portfolio": {
+        "UPRO": 100
+      },
+      "expected_return": 77.95,
+      "expected_value": 177.95
+    },
+    {
+      "name": "100% TMF",
+      "portfolio": {
+        "TMF": 100
+      },
+      "expected_return": -42.0,
+      "expected_value": 58.0
+    },
+    {
+      "name": "60% UPRO / 40% TMF (HFEA)",
+      "portfolio": {
+        "UPRO": 60,
+        "TMF": 40
+      },
+      "expected_return": 29.97,
+      "expected_value": 129.97
+    },
+    {
+      "name": "50% UPRO / 50% TMF",
+      "portfolio": {
+        "UPRO": 50,
+        "TMF": 50
+      },
+      "expected_return": 17.97,
+      "expected_value": 117.97
+    },
+    {
+      "name": "40% UPRO / 60% TMF",
+      "portfolio": {
+        "UPRO": 40,
+        "TMF": 60
+      },
+      "expected_return": 5.98,
+      "expected_value": 105.98
+    }
+  ],
+  "period": "2023-04-03 to 2024-04-03",
+  "initial_investment": 100,
+  "notes": "Expected values based on yfinance analysis. Actual project0 results may vary slightly."
+}

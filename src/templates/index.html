@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+{% block title %}Portfolio Analysis Dashboard{% endblock %}
+
+{% block head %}
+<style>
+    .tooltip {
+        position: absolute;
+        background: rgba(0, 0, 0, 0.8);
+        color: white;
+        padding: 8px 12px;
+        border-radius: 4px;
+        font-size: 14px;
+        pointer-events: none;
+        z-index: 1000;
+        display: none;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <!-- Control Panel -->
+    <div class="control-panel">
+        <div class="panel-header">
+            <h2><i class="fas fa-sliders-h"></i> Portfolio Configuration</h2>
+        </div>
+
+        <div class="panel-body">
+            <!-- Date Range Selector -->
+            <div class="form-group">
+                <label for="date-range"><i class="fas fa-calendar-alt"></i> Analysis Period</label>
+                <div class="date-range">
+                    <input type="date" id="start-date" value="{{ (now - timedelta(days=365)).strftime('%Y-%m-%d') }}">
+                    <span>to</span>
+                    <input type="date" id="end-date" value="{{ now.strftime('%Y-%m-%d') }}">
+                </div>
+            </div>
+
+            <!-- Initial Investment -->
+            <div class="form-group">
+                <label for="initial-investment"><i class="fas fa-money-bill-wave"></i> Initial Investment ($)</label>
+                <input type="number" id="initial-investment" value="10000" min="100" step="100">
+            </div>
+
+            <!-- Rebalancing Frequency -->
+            <div class="form-group">
+                <label><i class="fas fa-sync-alt"></i> Rebalancing Frequency</label>
+                <div class="radio-group">
+                    <label class="radio-option">
+                        <input type="radio" name="rebalance" value="weekly" checked>
+                        <span>Weekly</span>
+                    </label>
+                    <label class="radio-option">
+                        <input type="radio" name="rebalance" value="monthly">
+                        <span>Monthly</span>
+                    </label>
+                    <label class="radio-option">
+                        <input type="radio" name="rebalance" value="quarterly">
+                        <span>Quarterly</span>
+                    </label>
+                    <label class="radio-option">
+                        <input type="radio" name="rebalance" value="none">
+                        <span>No Rebalancing</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Portfolio Builder -->
+            <div class="form-group">
+                <label><i class="fas fa-chart-pie"></i> Portfolio Composition</label>
+
+                <!-- Asset Input -->
+                <div class="asset-input-container">
+                    <div class="asset-input-row">
+                        <input type="text" id="custom-ticker" placeholder="Enter ticker (e.g., AAPL)" maxlength="10">
+                        <div class="search-container">
+                            <input type="text" id="asset-search" placeholder="Search for asset name..." autocomplete="off">
+                            <div id="search-results" class="search-results"></div>
+                        </div>
+                        <button id="add-custom-asset" class="btn-small"><i class="fas fa-plus"></i> Add Custom</button>
+                    </div>
+                    <div class="quick-add-row">
+                        <span class="quick-label">Quick add:</span>
+                        {% for ticker, name in assets.items() %}
+                        <button class="btn-tiny" data-ticker="{{ ticker }}" data-name="{{ name }}">
+                            {{ ticker }}
+                        </button>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Portfolio Table -->
+                <div class="portfolio-table-container" id="portfolio-list">
+                    <div class="table-header">
+                        <div class="table-row">
+                            <div class="table-cell ticker-header">Ticker</div>
+                            <div class="table-cell weight-header">Weight (%)</div>
+                            <div class="table-cell action-header">Action</div>
+                        </div>
+                    </div>
+                    <div class="table-body">
+                        <div class="empty-state">
+                            <i class="fas fa-chart-pie"></i>
+                            <p>No assets added yet. Add assets using the input above.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="portfolio-summary">
+                    <div class="summary-item">
+                        <span>Total Weight:</span>
+                        <span id="total-weight">0%</span>
+                    </div>
+                    <div class="summary-item">
+                        <span>Assets:</span>
+                        <span id="asset-count">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="form-actions">
+                <button id="analyze-btn" class="btn-primary">
+                    <i class="fas fa-play"></i> Analyze Portfolio
+                </button>
+                <button id="reset-btn" class="btn-secondary">
+                    <i class="fas fa-redo"></i> Reset
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Panel -->
+    <div class="results-panel">
+        <div class="panel-header">
+            <h2><i class="fas fa-chart-line"></i> Portfolio Analysis</h2>
+            <div class="loading" id="loading" style="display: none;">
+                <i class="fas fa-spinner fa-spin"></i> Analyzing...
+            </div>
+        </div>
+
+        <div class="panel-body">
+            <!-- Performance Chart -->
+            <div class="chart-container">
+                <div id="performance-chart"></div>
+                <div class="tooltip" id="chart-tooltip"></div>
+            </div>
+
+            <!-- Metrics Dashboard -->
+            <div class="metrics-dashboard">
+                <div class="metric-card">
+                    <div class="metric-icon" style="background: #4CAF50;">
+                        <i class="fas fa-chart-line"></i>
+                    </div>
+                    <div class="metric-content">
+                        <h3 id="total-return">0.00%</h3>
+                        <p>Total Return</p>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-icon" style="background: #2196F3;">
+                        <i class="fas fa-calendar-alt"></i>
+                    </div>
+                    <div class="metric-content">
+                        <h3 id="annualized-return">0.00%</h3>
+                        <p>Annualized Return</p>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-icon" style="background: #FF9800;">
+                        <i class="fas fa-chart-bar"></i>
+                    </div>
+                    <div class="metric-content">
+                        <h3 id="volatility">0.00%</h3>
+                        <p>Volatility (Annual)</p>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-icon" style="background: #9C27B0;">
+                        <i class="fas fa-balance-scale"></i>
+                    </div>
+                    <div class="metric-content">
+                        <h3 id="sharpe-ratio">0.00</h3>
+                        <p>Sharpe Ratio</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Current Weights -->
+            <div class="weights-section">
+                <h3><i class="fas fa-weight-hanging"></i> Current Portfolio Weights</h3>
+                <div class="weights-container" id="weights-container">
+                    <div class="empty-state">
+                        <i class="fas fa-info-circle"></i>
+                        <p>Run analysis to see current portfolio weights</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Rebalance Dates -->
+            <div class="rebalance-section">
+                <h3><i class="fas fa-calendar-check"></i> Rebalance Schedule</h3>
+                <div class="rebalance-dates" id="rebalance-dates">
+                    <div class="empty-state">
+                        <i class="fas fa-info-circle"></i>
+                        <p>Run analysis to see rebalance dates</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Pass assets data to JavaScript
+    const assets = {{ assets|tojson }};
+    const now = "{{ now.strftime('%Y-%m-%d') }}";
+</script>
+<script src="{{ url_for('static', filename='js/portfolio.js') }}"></script>
+{% endblock %}

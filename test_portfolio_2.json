@@ -1,0 +1,9 @@
+{
+  "portfolio": {
+    "TMF": 100
+  },
+  "start_date": "2023-04-03",
+  "end_date": "2024-04-03",
+  "rebalance_freq": "none",
+  "initial_investment": 100
+}

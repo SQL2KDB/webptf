@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(source venv/bin/activate)",
+      "Bash(pip install:*)",
+      "Bash(python src/app.py)",
+      "Bash(curl -X POST http://localhost:5000/analyze -H \"Content-Type: application/json\" -d '{:*)",
+      "Bash(python -m json.tool)",
+      "Bash(curl -X POST http://localhost:5000/analyze -H 'Content-Type: application/json' -d '{:*)",
+      "Bash(curl -s http://127.0.0.1:5000/test-upro-tmf)",
+      "Bash(python3 -m json.tool)",
+      "Bash(python -c \"import yfinance; print\\(''yfinance version:'', yfinance.__version__\\)\")",
+      "Bash(curl -s http://localhost:5000/test-yahoo)",
+      "Bash(curl -s http://localhost:5000/test-upro-tmf)",
+      "Bash(python3 -c \"import json, sys; data = json.load\\(sys.stdin\\); print\\(''''Metrics:'''', json.dumps\\(data[''''metrics''''], indent=2\\)\\); print\\(''''\\\\nRebalance dates count:'''', len\\(data[''''rebalance_dates'''']\\)\\); print\\(''''Values count:'''', len\\(data[''''values'''']\\)\\); print\\(''''Dates count:'''', len\\(data[''''dates'''']\\)\\)\")",
+      "Bash(python -c \"import yfinance; print\\(yfinance.__version__\\)\")",
+      "Bash(python -c \":*)",
+      "Bash(./venv/bin/python -c \"import yfinance; print\\(f'yfinance version: {yfinance.__version__}'\\)\")",
+      "Bash(chmod +x run.sh)",
+      "Bash(chmod +x test_tmf.py)",
+      "Bash(python -c \"import flask; import pandas; import yfinance; import numpy; print\\(''All imports ok''\\)\")",
+      "Bash(python -c \"exec\\(open\\(''''src/app.py''''\\).read\\(\\)\\)\")",
+      "Bash(curl:*)",
+      "Bash(python -c \"import yfinance; print\\(f''yfinance version: {yfinance.__version__}''\\)\")"
+    ]
+  }
+}
