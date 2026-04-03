@@ -21,7 +21,10 @@
       "Bash(python -c \"import flask; import pandas; import yfinance; import numpy; print\\(''All imports ok''\\)\")",
       "Bash(python -c \"exec\\(open\\(''''src/app.py''''\\).read\\(\\)\\)\")",
       "Bash(curl:*)",
-      "Bash(python -c \"import yfinance; print\\(f''yfinance version: {yfinance.__version__}''\\)\")"
+      "Bash(python -c \"import yfinance; print\\(f''yfinance version: {yfinance.__version__}''\\)\")",
+      "Bash(node:*)",
+      "Bash(curl -X POST http://localhost:5001/analyze -H \"Content-Type: application/json\" -d '{\"\"\"\"portfolio\"\"\"\": {\"\"\"\"AAPL\"\"\"\": 100}, \"\"\"\"start_date\"\"\"\": \"\"\"\"2023-04-03\"\"\"\", \"\"\"\"end_date\"\"\"\": \"\"\"\"2024-04-03\"\"\"\", \"\"\"\"initial_investment\"\"\"\": 10000, \"\"\"\"rebalance_freq\"\"\"\": \"\"\"\"weekly\"\"\"\"}')",
+      "Bash(pkill -f \"python src/app.py\")"
     ]
   }
 }

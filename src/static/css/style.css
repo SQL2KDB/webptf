@@ -669,6 +669,15 @@ main {
     box-shadow: 0 2px 4px rgba(0,0,0,0.05);
     border: 1px solid #e2e8f0;
     min-width: 180px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+}
+
+.weight-badge:hover {
+    border-color: #667eea;
+    box-shadow: 0 4px 8px rgba(102, 126, 234, 0.1);
+    transform: translateY(-2px);
 }
 
 .weight-badge .ticker {

@@ -25,15 +25,20 @@ class PortfolioAnalyzer {
             return;
         }
 
+        // Don't search for very short queries
+        if (query.length < 3) {
+            return;
+        }
+
         // Clear previous timeout
         if (this.searchTimeout) {
             clearTimeout(this.searchTimeout);
         }
 
-        // Debounce search
+        // Increase debounce time to reduce API calls
         this.searchTimeout = setTimeout(async () => {
             await this.performSearch(query);
-        }, 300);
+        }, 500);
     }
 
     async performSearch(query) {
@@ -47,72 +52,118 @@ class PortfolioAnalyzer {
     }
 
     async searchAssets(query) {
-        // Use Yahoo Finance API for search
-        // Note: In production, you might want to use a dedicated financial API
-        // or implement server-side search to avoid CORS issues
-        const url = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(query)}&quotesCount=10&newsCount=0`;
+        // Use server-side endpoint to avoid CORS and network restrictions
+        const url = `/search-assets?q=${encodeURIComponent(query)}`;
+        console.log('Searching for:', query, 'URL:', url);
 
         try {
             const response = await fetch(url);
-            const data = await response.json();
+            console.log('Search response status:', response.status, 'ok:', response.ok);
 
-            if (data.quotes && data.quotes.length > 0) {
-                return data.quotes
-                    .filter(quote => quote.symbol && quote.shortname)
-                    .map(quote => ({
-                        ticker: quote.symbol,
-                        name: quote.shortname,
-                        exchange: quote.exchange || '',
-                        type: quote.quoteType || ''
-                    }));
+            if (!response.ok) {
+                console.warn('Server returned non-OK status:', response.status);
+                throw new Error(`Server returned status ${response.status}`);
             }
+
+            const data = await response.json();
+            console.log('Search data received:', data);
+
+            if (data.results && data.results.length > 0) {
+                console.log('Search results:', data.results);
+                return data.results;
+            }
+
+            // No results found
+            console.log('No search results found');
             return [];
         } catch (error) {
-            console.error('Yahoo Finance search error:', error);
+            console.error('Search error:', error);
 
-            // Fallback: Use a simple local search if Yahoo Finance fails
-            return this.fallbackSearch(query);
+            // Show appropriate notification
+            if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError') || error.message.includes('CORS')) {
+                this.showNotification(`Search unavailable due to network restrictions. You can still enter tickers manually.`, 'warning');
+            } else {
+                this.showNotification(`Search temporarily unavailable. You can still enter tickers manually.`, 'warning');
+            }
+
+            // Return empty array
+            return [];
+        }
+    }
+
+    async verifyTickerWithYahooFinance(ticker) {
+        // Verify a ticker exists using server-side endpoint
+        const url = `/verify-ticker?ticker=${encodeURIComponent(ticker)}`;
+
+        try {
+            const response = await fetch(url);
+            console.log('Verification response status:', response.status, 'ok:', response.ok);
+
+            if (!response.ok) {
+                console.warn('Server returned non-OK status:', response.status);
+                // If server error, allow with warning
+                return { valid: true, networkError: true, message: `Server error ${response.status} - ticker not verified` };
+            }
+
+            const data = await response.json();
+            console.log('Verification data received:', data);
+
+            if (data.valid) {
+                console.log('Ticker verified successfully:', ticker);
+                return {
+                    valid: true,
+                    name: data.name || ticker,
+                    exchange: data.exchange || '',
+                    currency: data.currency || 'USD'
+                };
+            } else {
+                console.warn('Ticker verification failed:', ticker, data.message);
+                return { valid: false, message: data.message || 'Ticker not found' };
+            }
+        } catch (error) {
+            console.error('Error verifying ticker:', error);
+            // Check for network errors
+            if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError') || error.message.includes('CORS')) {
+                return { valid: true, networkError: true, message: 'Network error - ticker not verified' };
+            }
+            return { valid: false, message: `Error: ${error.message}` };
+        }
+    }
+
+    async fetchAssetInfo(ticker) {
+        // Fetch asset name and other info using server-side endpoint
+        const url = `/verify-ticker?ticker=${encodeURIComponent(ticker)}`;
+
+        try {
+            const response = await fetch(url);
+
+            if (!response.ok) {
+                return null;
+            }
+
+            const data = await response.json();
+
+            if (data.valid) {
+                return {
+                    ticker: data.ticker || ticker,
+                    name: data.name || ticker,
+                    exchange: data.exchange || '',
+                    currency: data.currency || 'USD'
+                };
+            }
+
+            return null;
+        } catch (error) {
+            console.error('Error fetching asset info:', error);
+            return null;
         }
     }
 
     fallbackSearch(query) {
-        // Simple fallback search using common assets
-        const commonAssets = {
-            'AAPL': 'Apple Inc.',
-            'GOOGL': 'Alphabet Inc. (Google)',
-            'MSFT': 'Microsoft Corporation',
-            'AMZN': 'Amazon.com Inc.',
-            'TSLA': 'Tesla Inc.',
-            'META': 'Meta Platforms Inc.',
-            'NVDA': 'NVIDIA Corporation',
-            'JPM': 'JPMorgan Chase & Co.',
-            'V': 'Visa Inc.',
-            'JNJ': 'Johnson & Johnson',
-            'WMT': 'Walmart Inc.',
-            'PG': 'Procter & Gamble Co.',
-            'DIS': 'The Walt Disney Company',
-            'NFLX': 'Netflix Inc.',
-            'BAC': 'Bank of America Corp',
-            'XOM': 'Exxon Mobil Corporation',
-            'SPY': 'SPDR S&P 500 ETF Trust',
-            'QQQ': 'Invesco QQQ Trust',
-            'UPRO': 'ProShares UltraPro S&P500',
-            'TMF': 'Direxion Daily 20+ Year Treasury Bull 3X Shares'
-        };
-
-        const queryLower = query.toLowerCase();
-        return Object.entries(commonAssets)
-            .filter(([ticker, name]) =>
-                ticker.toLowerCase().includes(queryLower) ||
-                name.toLowerCase().includes(queryLower)
-            )
-            .map(([ticker, name]) => ({
-                ticker: ticker,
-                name: name,
-                exchange: '',
-                type: 'EQUITY'
-            }))
-            .slice(0, 10);
+        // No fallback search - we only want to use Yahoo Finance data
+        // to ensure accuracy and avoid stale/incorrect information
+        console.log('No fallback search available - Yahoo Finance is the only source');
+        return [];
     }
 
     displaySearchResults(results) {
@@ -248,7 +299,10 @@ class PortfolioAnalyzer {
 
         // Enter key for custom ticker input
         document.getElementById('custom-ticker').addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') this.addCustomAsset();
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                this.addCustomAsset();
+            }
         });
 
         // Search input events
@@ -271,7 +325,7 @@ class PortfolioAnalyzer {
         });
     }
 
-    addCustomAsset() {
+    async addCustomAsset() {
         const tickerInput = document.getElementById('custom-ticker');
         const searchInput = document.getElementById('asset-search');
         const ticker = tickerInput.value.trim().toUpperCase();
@@ -294,29 +348,66 @@ class PortfolioAnalyzer {
             return;
         }
 
-        // Calculate equal weight for all assets
-        const equalWeight = 100 / (this.portfolio.size + 1);
+        // Verify ticker with Yahoo Finance before adding
+        try {
+            const verificationResult = await this.verifyTickerWithYahooFinance(ticker);
+            console.log('Verification result:', verificationResult);
 
-        // Update existing assets to maintain equal weighting
-        for (const data of this.portfolio.values()) {
-            data.weight = equalWeight;
+            if (!verificationResult.valid) {
+                // Check if it's rate limited or network error - if so, allow with warning
+                if (verificationResult.rateLimited || verificationResult.networkError) {
+                    this.showNotification(`Unable to verify ticker "${ticker}" (${verificationResult.message}). Adding without verification. Please verify the ticker is correct.`, 'warning');
+                    // Continue with manual entry
+                } else {
+                    this.showNotification(`Could not verify ticker "${ticker}". ${verificationResult.message}`, 'error');
+                    return;
+                }
+            } else {
+                // Ticker is valid (or we couldn't verify due to rate limiting/network error)
+                // Show warning if we couldn't verify properly
+                if (verificationResult.rateLimited || verificationResult.networkError) {
+                    this.showNotification(`Unable to verify ticker "${ticker}" (${verificationResult.message}). Adding without verification. Please verify the ticker is correct.`, 'warning');
+                }
+
+                // Use the name from verification if available
+                if (verificationResult.name && verificationResult.name !== ticker) {
+                    name = verificationResult.name;
+                }
+            }
+
+            // If we have a selected result from search, use that name (overwrites verification name)
+            if (selectedResult && selectedResult.ticker === ticker && selectedResult.name) {
+                name = selectedResult.name;
+            }
+
+            // Calculate equal weight for all assets
+            const equalWeight = 100 / (this.portfolio.size + 1);
+
+            // Update existing assets to maintain equal weighting
+            for (const data of this.portfolio.values()) {
+                data.weight = equalWeight;
+            }
+
+            // Add new asset with equal weight
+            this.portfolio.set(ticker, {
+                name: name,
+                weight: equalWeight
+            });
+
+            this.renderPortfolioList();
+            this.updateSummary();
+
+            // Clear inputs and search results
+            tickerInput.value = '';
+            searchInput.value = '';
+            this.hideSearchResults();
+            this.selectedSearchResult = null;
+            tickerInput.focus();
+
+        } catch (error) {
+            console.error('Error verifying ticker:', error);
+            this.showNotification(`Error verifying ticker "${ticker}". Please try again.`, 'error');
         }
-
-        // Add new asset with equal weight
-        this.portfolio.set(ticker, {
-            name: name,
-            weight: equalWeight
-        });
-
-        this.renderPortfolioList();
-        this.updateSummary();
-
-        // Clear inputs and search results
-        tickerInput.value = '';
-        searchInput.value = '';
-        this.hideSearchResults();
-        this.selectedSearchResult = null;
-        tickerInput.focus();
     }
 
     addQuickAsset(button) {
@@ -627,17 +718,112 @@ class PortfolioAnalyzer {
 
         let html = '';
         for (const [ticker, weight] of Object.entries(weights)) {
-            const assetName = assets[ticker] || ticker;
+            // Try to get asset name from local portfolio data first
+            let assetName = ticker;
+            if (this.portfolio.has(ticker)) {
+                const assetData = this.portfolio.get(ticker);
+                assetName = assetData.name || ticker;
+            } else {
+                // Fallback to static assets data
+                assetName = assets[ticker] || ticker;
+            }
+
+            // Create a unique ID for the tooltip
+            const tooltipId = `tooltip-${ticker.replace(/[^a-zA-Z0-9]/g, '-')}`;
+
             html += `
-                <div class="weight-badge">
+                <div class="weight-badge" data-ticker="${ticker}" data-name="${assetName}">
                     <div class="ticker">${ticker}</div>
                     <div class="weight">${weight}%</div>
-                    <div class="name">${assetName}</div>
                 </div>
             `;
         }
 
         container.innerHTML = html;
+
+        // Add tooltip functionality after rendering
+        this.setupWeightTooltips();
+    }
+
+    setupWeightTooltips() {
+        const weightBadges = document.querySelectorAll('.weight-badge');
+
+        // Remove existing weight tooltip if it exists
+        const existingTooltip = document.getElementById('weight-tooltip');
+        if (existingTooltip) {
+            existingTooltip.remove();
+        }
+
+        // Create new tooltip
+        const tooltip = document.createElement('div');
+        tooltip.className = 'tooltip';
+        tooltip.id = 'weight-tooltip';
+        document.body.appendChild(tooltip);
+
+        weightBadges.forEach(badge => {
+            const ticker = badge.dataset.ticker;
+            const name = badge.dataset.name;
+
+            badge.addEventListener('mouseenter', (e) => {
+                tooltip.textContent = name;
+                tooltip.style.display = 'block';
+
+                // Position tooltip above the badge
+                const rect = badge.getBoundingClientRect();
+                const tooltipWidth = tooltip.offsetWidth;
+                const tooltipHeight = tooltip.offsetHeight;
+
+                // Calculate position
+                let left = rect.left + rect.width / 2 - tooltipWidth / 2;
+                let top = rect.top - tooltipHeight - 10;
+
+                // Ensure tooltip stays within viewport
+                if (left < 10) left = 10;
+                if (left + tooltipWidth > window.innerWidth - 10) {
+                    left = window.innerWidth - tooltipWidth - 10;
+                }
+                if (top < 10) {
+                    // If not enough space above, show below
+                    top = rect.bottom + 10;
+                }
+
+                tooltip.style.left = left + 'px';
+                tooltip.style.top = top + 'px';
+            });
+
+            badge.addEventListener('mouseleave', () => {
+                tooltip.style.display = 'none';
+            });
+
+            badge.addEventListener('mousemove', (e) => {
+                // Update position if mouse moves within badge
+                const rect = badge.getBoundingClientRect();
+                const tooltipWidth = tooltip.offsetWidth;
+                const tooltipHeight = tooltip.offsetHeight;
+
+                // Calculate position
+                let left = rect.left + rect.width / 2 - tooltipWidth / 2;
+                let top = rect.top - tooltipHeight - 10;
+
+                // Ensure tooltip stays within viewport
+                if (left < 10) left = 10;
+                if (left + tooltipWidth > window.innerWidth - 10) {
+                    left = window.innerWidth - tooltipWidth - 10;
+                }
+                if (top < 10) {
+                    // If not enough space above, show below
+                    top = rect.bottom + 10;
+                }
+
+                tooltip.style.left = left + 'px';
+                tooltip.style.top = top + 'px';
+            });
+        });
+
+        // Also handle window resize to reposition tooltips
+        window.addEventListener('resize', () => {
+            tooltip.style.display = 'none';
+        });
     }
 
     renderRebalanceDates(dates) {
